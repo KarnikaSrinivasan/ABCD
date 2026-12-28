@@ -107,6 +107,7 @@ let seeds = [];
 let plots = [];
 let magnets = [];
 let blockers = [];
+let particles = [];
 let borrowedProperty = null; // { mode, sourceId, sourceName }
 let selectedObject = null; // { type: "magnet" | "seed", id }
 let hoveredObject = null; // { type: "magnet" | "seed", id }
@@ -114,7 +115,63 @@ let transferFeedback = "";
 let transferFeedbackTimer = 0;
 
 let audioCtx = null;
+let musicInterval = null;
+let lastSeedSoundTime = 0;
 let lastTime = 0;
+
+function ensureAudioContext() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!audioCtx) {
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function startGardenMusic() {
+  if (!gameState.soundEnabled || musicInterval) return;
+  const notes = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63];
+  let step = 0;
+
+  musicInterval = setInterval(() => {
+    if (!gameState.soundEnabled || gameState.screen !== "playing" || gameState.paused) {
+      return;
+    }
+    const ctxAudio = ensureAudioContext();
+    if (!ctxAudio) return;
+
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(notes[step % notes.length], ctxAudio.currentTime);
+    gain.gain.setValueAtTime(0.025, ctxAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0008, ctxAudio.currentTime + 0.55);
+
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start();
+    osc.stop(ctxAudio.currentTime + 0.55);
+    step += 1;
+  }, 650);
+}
+
+function stopGardenMusic() {
+  if (musicInterval) {
+    clearInterval(musicInterval);
+    musicInterval = null;
+  }
+}
+
+function playSeedMoveSound() {
+  if (!gameState.soundEnabled) return;
+  const now = performance.now();
+  if (now - lastSeedSoundTime < 280) return;
+  lastSeedSoundTime = now;
+  playUiTone(340, 0.04);
+}
 
 function playUiTone(freq = 520, duration = 0.08) {
   if (!gameState.soundEnabled) return;
@@ -377,6 +434,8 @@ function startGame() {
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
   if (levelCompleteModal) levelCompleteModal.classList.add("hidden");
+  particles = [];
+  startGardenMusic();
   gameHud.classList.remove("hidden");
   if (tutorialBanner) {
     tutorialBanner.classList.toggle("hidden", gameState.selectedLevel !== 1);
@@ -389,6 +448,7 @@ function startGame() {
 
 function returnToStartScreen() {
   playUiTone(420, 0.08);
+  stopGardenMusic();
   gameState.screen = "start";
   gameHud.classList.add("hidden");
   if (tutorialBanner) tutorialBanner.classList.add("hidden");
@@ -423,6 +483,9 @@ soundBtn.addEventListener("click", () => {
   soundBtn.setAttribute("aria-pressed", String(gameState.soundEnabled));
   if (gameState.soundEnabled) {
     playUiTone(600, 0.07);
+    if (gameState.screen === "playing") startGardenMusic();
+  } else {
+    stopGardenMusic();
   }
 });
 
@@ -474,6 +537,9 @@ function updateSeeds(dt) {
   seeds.forEach((seed) => {
     // Clamp velocity to prevent uncontrollable movement
     const speed = Math.hypot(seed.vx, seed.vy);
+    if (speed > 55) {
+      playSeedMoveSound();
+    }
     if (speed > MAX_SEED_SPEED) {
       seed.vx = (seed.vx / speed) * MAX_SEED_SPEED;
       seed.vy = (seed.vy / speed) * MAX_SEED_SPEED;
@@ -509,7 +575,45 @@ function updateSeeds(dt) {
   });
 }
 
-function checkPlotPlacements(dt) {
+function spawnParticles(x, y, color, count = 14) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const speed = 45 + Math.random() * 95;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      radius: 3 + Math.random() * 3,
+      color,
+      life: 0.65 + Math.random() * 0.35,
+      maxLife: 1.0,
+    });
+  }
+}
+
+function updateParticles(dt) {
+  particles = particles.filter((p) => {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vx *= 0.94;
+    p.vy *= 0.94;
+    p.life -= dt;
+    return p.life > 0;
+  });
+}
+
+function drawParticles() {
+  particles.forEach((p) => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
   plots.forEach((plot) => {
     if (plot.mismatchTimer > 0) {
       plot.mismatchTimer = Math.max(0, plot.mismatchTimer - dt);
@@ -532,6 +636,7 @@ function checkPlotPlacements(dt) {
           seed.vy = 0;
           seed.placed = true;
           plot.isMatched = true;
+          spawnParticles(plot.x, plot.y, plot.color, 18);
           playUiTone(780, 0.12);
         } else {
           // Reject non-matching seed with gentle pushback
@@ -880,6 +985,8 @@ function update(dt) {
     if (transferFeedbackTimer === 0) transferFeedback = "";
   }
 
+  updateParticles(dt);
+
   if (gameState.screen === "playing" && !gameState.levelComplete && !gameState.paused) {
     updateBlockers(dt);
     applyMagnetForces(dt);
@@ -891,6 +998,11 @@ function update(dt) {
 
     if (allSeedsPlaced()) {
       gameState.levelComplete = true;
+      const cx = GARDEN_SECTIONS.courtyard.x + GARDEN_SECTIONS.courtyard.width / 2;
+      const cy = GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height / 2;
+      spawnParticles(cx, cy, "#ffd166", 28);
+      spawnParticles(cx - 80, cy - 40, "#74c69d", 20);
+      spawnParticles(cx + 80, cy + 40, "#ff758f", 20);
       if (gameState.selectedLevel === 1) {
         gameState.unlockedLevels[2] = true;
         updateLevelSelectionUI();
@@ -1321,6 +1433,7 @@ function render() {
   drawBlockers();
   drawMagnets();
   drawSeeds();
+  drawParticles();
   drawSelectionIndicators();
   drawPlayingPlaceholder();
 
