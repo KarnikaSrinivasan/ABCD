@@ -145,8 +145,22 @@ function updateLevelSelectionUI() {
   });
 }
 
+function getMaxBorrowPoints() {
+  return gameState.selectedLevel === 2 ? 3 : MAX_BORROW_POINTS;
+}
+
 function initSeeds() {
-  seeds = SEED_SLOTS.map((slot) => ({
+  const slots =
+    gameState.selectedLevel === 2
+      ? [
+          { id: "sun", label: "Sun", color: "#ffd166", x: GARDEN_SECTIONS.nursery.x + 75, y: PLAY_AREA.y + 68 },
+          { id: "berry", label: "Berry", color: "#ff758f", x: GARDEN_SECTIONS.nursery.x + 75, y: PLAY_AREA.y + 158 },
+          { id: "mint", label: "Mint", color: "#74c69d", x: GARDEN_SECTIONS.nursery.x + 75, y: PLAY_AREA.y + 248 },
+          { id: "coral", label: "Coral", color: "#f4a261", x: GARDEN_SECTIONS.nursery.x + 75, y: PLAY_AREA.y + 338 },
+        ]
+      : SEED_SLOTS;
+
+  seeds = slots.map((slot) => ({
     id: slot.id,
     name: `${slot.label} Seed`,
     color: slot.color,
@@ -161,7 +175,17 @@ function initSeeds() {
 }
 
 function initPlots() {
-  plots = DESTINATION_PLOTS.map((plot) => ({
+  const basePlots =
+    gameState.selectedLevel === 2
+      ? [
+          { id: "sun", label: "Sun Plot", color: "#ffd166", x: GARDEN_SECTIONS.plots.x + 75, y: PLAY_AREA.y + 68 },
+          { id: "berry", label: "Berry Plot", color: "#ff758f", x: GARDEN_SECTIONS.plots.x + 75, y: PLAY_AREA.y + 158 },
+          { id: "mint", label: "Mint Plot", color: "#74c69d", x: GARDEN_SECTIONS.plots.x + 75, y: PLAY_AREA.y + 248 },
+          { id: "coral", label: "Coral Plot", color: "#f4a261", x: GARDEN_SECTIONS.plots.x + 75, y: PLAY_AREA.y + 338 },
+        ]
+      : DESTINATION_PLOTS;
+
+  plots = basePlots.map((plot) => ({
     ...plot,
     isMatched: false,
     mismatchTimer: 0,
@@ -204,6 +228,49 @@ function initMagnets() {
         transferredFrom: null,
       },
     ];
+  } else {
+    // Level 2: 3 magnets in a triangle formation with tighter borrow points
+    magnets = [
+      {
+        id: "m1",
+        name: "North Magnet",
+        x: cx - 95,
+        y: cy - 90,
+        radius: 18,
+        range: 180,
+        strength: 250,
+        mode: "attract",
+        originalMode: "attract",
+        borrowed: false,
+        transferredFrom: null,
+      },
+      {
+        id: "m2",
+        name: "Center Magnet",
+        x: cx + 10,
+        y: cy,
+        radius: 18,
+        range: 175,
+        strength: 250,
+        mode: "repel",
+        originalMode: "repel",
+        borrowed: false,
+        transferredFrom: null,
+      },
+      {
+        id: "m3",
+        name: "South Magnet",
+        x: cx + 95,
+        y: cy + 90,
+        radius: 18,
+        range: 180,
+        strength: 250,
+        mode: "attract",
+        originalMode: "attract",
+        borrowed: false,
+        transferredFrom: null,
+      },
+    ];
   }
 }
 
@@ -213,7 +280,7 @@ function allSeedsPlaced() {
 
 function updateBorrowPointsUI() {
   if (hudBorrowPoints) {
-    hudBorrowPoints.textContent = `Borrow Points: ${gameState.borrowPoints} / ${MAX_BORROW_POINTS}`;
+    hudBorrowPoints.textContent = `Borrow Points: ${gameState.borrowPoints} / ${getMaxBorrowPoints()}`;
   }
 }
 
@@ -221,7 +288,7 @@ function startGame() {
   if (!gameState.unlockedLevels[gameState.selectedLevel]) return;
   playUiTone(640, 0.1);
   gameState.levelComplete = false;
-  gameState.borrowPoints = MAX_BORROW_POINTS;
+  gameState.borrowPoints = getMaxBorrowPoints();
   updateBorrowPointsUI();
   initSeeds();
   initPlots();
