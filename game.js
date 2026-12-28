@@ -88,6 +88,8 @@ let seeds = [];
 let plots = [];
 let magnets = [];
 let borrowedProperty = null; // { mode, sourceId, sourceName }
+let selectedObject = null; // { type: "magnet" | "seed", id }
+let hoveredObject = null; // { type: "magnet" | "seed", id }
 
 let audioCtx = null;
 let lastTime = 0;
@@ -353,46 +355,85 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
+function getCanvasCoords(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) * GAME_WIDTH) / rect.width,
+    y: ((event.clientY - rect.top) * GAME_HEIGHT) / rect.height,
+  };
+}
+
+function findObjectAt(x, y) {
+  for (const magnet of magnets) {
+    if (Math.hypot(x - magnet.x, y - magnet.y) <= magnet.radius + 8) {
+      return { type: "magnet", item: magnet };
+    }
+  }
+  for (const seed of seeds) {
+    if (Math.hypot(x - seed.x, y - seed.y) <= seed.radius + 6) {
+      return { type: "seed", item: seed };
+    }
+  }
+  return null;
+}
+
+canvas.addEventListener("mousemove", (event) => {
+  if (gameState.screen !== "playing") {
+    canvas.style.cursor = "default";
+    hoveredObject = null;
+    return;
+  }
+  const { x, y } = getCanvasCoords(event);
+  const hit = findObjectAt(x, y);
+  hoveredObject = hit ? { type: hit.type, id: hit.item.id } : null;
+  canvas.style.cursor = hit ? "pointer" : "default";
+});
+
 canvas.addEventListener("click", (event) => {
   if (gameState.screen !== "playing") return;
 
-  const rect = canvas.getBoundingClientRect();
-  const scaleX = GAME_WIDTH / rect.width;
-  const scaleY = GAME_HEIGHT / rect.height;
-  const clickX = (event.clientX - rect.left) * scaleX;
-  const clickY = (event.clientY - rect.top) * scaleY;
+  const { x: clickX, y: clickY } = getCanvasCoords(event);
+  const hit = findObjectAt(clickX, clickY);
 
-  magnets.forEach((magnet) => {
-    const dist = Math.hypot(clickX - magnet.x, clickY - magnet.y);
-    if (dist > magnet.radius + 8) return;
+  if (!hit) {
+    selectedObject = null;
+    return;
+  }
 
-    if (!borrowedProperty) {
-      // Borrow property from this magnet if it has one
-      if (magnet.mode && !magnet.borrowed) {
-        borrowedProperty = {
-          mode: magnet.mode,
-          sourceId: magnet.id,
-          sourceName: magnet.name,
-        };
-        magnet.mode = null;
-        magnet.borrowed = true;
-        playUiTone(620, 0.08);
-      }
-    } else {
-      // If clicking the original source magnet, return the borrowed property
-      if (magnet.id === borrowedProperty.sourceId) {
-        returnBorrowedProperty();
-        return;
-      }
+  selectedObject = { type: hit.type, id: hit.item.id };
 
-      // Transfer borrowed property to this target magnet
-      magnet.mode = borrowedProperty.mode;
-      magnet.borrowed = false;
-      magnet.transferredFrom = borrowedProperty.sourceName;
-      borrowedProperty = null;
-      playUiTone(740, 0.1);
+  if (hit.type === "seed") {
+    playUiTone(520, 0.05);
+    return;
+  }
+
+  const magnet = hit.item;
+  if (!borrowedProperty) {
+    // Select & borrow property from this magnet if it has one
+    if (magnet.mode && !magnet.borrowed) {
+      borrowedProperty = {
+        mode: magnet.mode,
+        sourceId: magnet.id,
+        sourceName: magnet.name,
+      };
+      magnet.mode = null;
+      magnet.borrowed = true;
+      playUiTone(620, 0.08);
     }
-  });
+  } else {
+    // If clicking the original source magnet, return the borrowed property
+    if (magnet.id === borrowedProperty.sourceId) {
+      returnBorrowedProperty();
+      return;
+    }
+
+    // Transfer selected property to this target magnet
+    magnet.mode = borrowedProperty.mode;
+    magnet.borrowed = false;
+    magnet.transferredFrom = borrowedProperty.sourceName;
+    borrowedProperty = null;
+    playUiTone(740, 0.1);
+  }
 });
 
 function applyMagnetForces(dt) {
@@ -775,12 +816,44 @@ function drawMagnets() {
   });
 }
 
+function drawSelectionIndicators() {
+  if (gameState.screen !== "playing") return;
+
+  const drawRing = (x, y, radius, color, dashed) => {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = dashed ? 2 : 3;
+    if (dashed) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  if (hoveredObject) {
+    const list = hoveredObject.type === "magnet" ? magnets : seeds;
+    const obj = list.find((item) => item.id === hoveredObject.id);
+    if (obj) {
+      drawRing(obj.x, obj.y, obj.radius + 6, "rgba(255, 255, 255, 0.55)", true);
+    }
+  }
+
+  if (selectedObject) {
+    const list = selectedObject.type === "magnet" ? magnets : seeds;
+    const obj = list.find((item) => item.id === selectedObject.id);
+    if (obj) {
+      drawRing(obj.x, obj.y, obj.radius + 9, "#ffd166", false);
+    }
+  }
+}
+
 function render() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawBackground();
   drawGardenLayout();
   drawMagnets();
   drawSeeds();
+  drawSelectionIndicators();
   drawPlayingPlaceholder();
 }
 
