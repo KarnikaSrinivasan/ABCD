@@ -71,11 +71,20 @@
         </div>
       </section>
 
-      <!-- Minimal In-Game HUD -->
+      <!-- Game Information HUD -->
       <div id="gameHud" class="hud hidden">
-        <span id="hudLevelLabel" class="hud-pill">Level 1: Sunlit Courtyard</span>
-        <span id="hudBorrowPoints" class="hud-pill">Borrow Points: 5 / 5</span>
-        <button type="button" id="menuBtn" class="btn btn-small">Menu</button>
+        <div class="hud-info">
+          <span id="hudLevelLabel" class="hud-pill">Level 1</span>
+          <span id="hudRemainingSeeds" class="hud-pill">Seeds Left: 3</span>
+          <span id="hudBorrowPoints" class="hud-pill">Borrow: 5 / 5</span>
+          <span id="hudSelectedObject" class="hud-pill">Selected: None</span>
+          <span id="hudBorrowedProp" class="hud-pill">Borrowed: None</span>
+        </div>
+        <div class="hud-actions">
+          <button type="button" id="pauseBtn" class="btn btn-small">Pause</button>
+          <button type="button" id="restartBtn" class="btn btn-small">Restart</button>
+          <button type="button" id="menuBtn" class="btn btn-small">Menu</button>
+        </div>
       </div>
 
       <!-- Level 1 On-Screen Tutorial -->

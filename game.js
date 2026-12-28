@@ -5,7 +5,12 @@ const startScreen = document.getElementById("startScreen");
 const instructionsModal = document.getElementById("instructionsModal");
 const gameHud = document.getElementById("gameHud");
 const hudLevelLabel = document.getElementById("hudLevelLabel");
+const hudRemainingSeeds = document.getElementById("hudRemainingSeeds");
 const hudBorrowPoints = document.getElementById("hudBorrowPoints");
+const hudSelectedObject = document.getElementById("hudSelectedObject");
+const hudBorrowedProp = document.getElementById("hudBorrowedProp");
+const pauseBtn = document.getElementById("pauseBtn");
+const restartBtn = document.getElementById("restartBtn");
 const tutorialBanner = document.getElementById("tutorialBanner");
 
 const playBtn = document.getElementById("playBtn");
@@ -95,6 +100,7 @@ const gameState = {
   soundEnabled: true,
   borrowPoints: MAX_BORROW_POINTS,
   levelComplete: false,
+  paused: false,
 };
 
 let seeds = [];
@@ -330,16 +336,43 @@ function initBlockers() {
   ];
 }
 
+function updateHudInfo() {
+  if (hudRemainingSeeds) {
+    const remaining = seeds.filter((s) => !s.placed).length;
+    hudRemainingSeeds.textContent = `Seeds Left: ${remaining}`;
+  }
+  if (hudBorrowPoints) {
+    hudBorrowPoints.textContent = `Borrow: ${gameState.borrowPoints} / ${getMaxBorrowPoints()}`;
+  }
+  if (hudSelectedObject) {
+    let selText = "None";
+    if (selectedObject) {
+      const list = selectedObject.type === "magnet" ? magnets : seeds;
+      const obj = list.find((item) => item.id === selectedObject.id);
+      if (obj) selText = obj.name;
+    }
+    hudSelectedObject.textContent = `Selected: ${selText}`;
+  }
+  if (hudBorrowedProp) {
+    hudBorrowedProp.textContent = borrowedProperty
+      ? `Borrowed: ${borrowedProperty.mode.toUpperCase()}`
+      : "Borrowed: None";
+  }
+}
+
 function startGame() {
   if (!gameState.unlockedLevels[gameState.selectedLevel]) return;
   playUiTone(640, 0.1);
   gameState.levelComplete = false;
+  gameState.paused = false;
+  if (pauseBtn) pauseBtn.textContent = "Pause";
   gameState.borrowPoints = getMaxBorrowPoints();
-  updateBorrowPointsUI();
   initSeeds();
   initPlots();
   initMagnets();
   initBlockers();
+  selectedObject = null;
+  updateHudInfo();
   gameState.screen = "playing";
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
@@ -394,6 +427,22 @@ soundBtn.addEventListener("click", () => {
 });
 
 menuBtn.addEventListener("click", returnToStartScreen);
+
+if (pauseBtn) {
+  pauseBtn.addEventListener("click", () => {
+    if (gameState.screen !== "playing" || gameState.levelComplete) return;
+    gameState.paused = !gameState.paused;
+    pauseBtn.textContent = gameState.paused ? "Resume" : "Pause";
+    playUiTone(gameState.paused ? 380 : 580, 0.07);
+  });
+}
+
+if (restartBtn) {
+  restartBtn.addEventListener("click", () => {
+    if (gameState.screen !== "playing") return;
+    startGame();
+  });
+}
 
 if (nextLevelBtn) {
   nextLevelBtn.addEventListener("click", () => {
@@ -831,13 +880,14 @@ function update(dt) {
     if (transferFeedbackTimer === 0) transferFeedback = "";
   }
 
-  if (gameState.screen === "playing" && !gameState.levelComplete) {
+  if (gameState.screen === "playing" && !gameState.levelComplete && !gameState.paused) {
     updateBlockers(dt);
     applyMagnetForces(dt);
     updateSeeds(dt);
     resolveSeedCollisions();
     resolveBlockerCollisions();
     checkPlotPlacements(dt);
+    updateHudInfo();
 
     if (allSeedsPlaced()) {
       gameState.levelComplete = true;
@@ -1273,6 +1323,17 @@ function render() {
   drawSeeds();
   drawSelectionIndicators();
   drawPlayingPlaceholder();
+
+  if (gameState.screen === "playing" && gameState.paused) {
+    ctx.save();
+    ctx.fillStyle = "rgba(12, 24, 18, 0.55)";
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.fillStyle = "#f0faf2";
+    ctx.font = "700 28px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("PAUSED", GAME_WIDTH / 2, GAME_HEIGHT / 2);
+    ctx.restore();
+  }
 }
 
 function gameLoop(timestamp) {
