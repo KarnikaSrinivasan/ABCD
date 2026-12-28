@@ -71,6 +71,19 @@
         </div>
       </section>
 
+      <!-- Game Over / Out of Resources Modal -->
+      <section id="gameOverModal" class="overlay modal hidden" aria-label="Level Failed" role="dialog" aria-modal="true">
+        <div class="modal-card">
+          <div class="badge">TRY AGAIN</div>
+          <h3>Out of Borrow Points!</h3>
+          <p class="start-subtitle">No borrow points remain to guide the remaining seeds into their plots.</p>
+          <div class="menu-actions">
+            <button type="button" id="retryBtn" class="btn btn-primary">Retry</button>
+            <button type="button" id="gameOverMenuBtn" class="btn btn-secondary">Menu</button>
+          </div>
+        </div>
+      </section>
+
       <!-- Game Information HUD -->
       <div id="gameHud" class="hud hidden">
         <div class="hud-info">

@@ -25,6 +25,9 @@ const completeScore = document.getElementById("completeScore");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 const replayBtn = document.getElementById("replayBtn");
 const completeMenuBtn = document.getElementById("completeMenuBtn");
+const gameOverModal = document.getElementById("gameOverModal");
+const retryBtn = document.getElementById("retryBtn");
+const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
 const levelButtons = document.querySelectorAll(".level-btn");
 
 const GAME_WIDTH = canvas.width;
@@ -434,6 +437,7 @@ function startGame() {
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
   if (levelCompleteModal) levelCompleteModal.classList.add("hidden");
+  if (gameOverModal) gameOverModal.classList.add("hidden");
   particles = [];
   startGardenMusic();
   gameHud.classList.remove("hidden");
@@ -507,6 +511,17 @@ if (restartBtn) {
   });
 }
 
+if (retryBtn) {
+  retryBtn.addEventListener("click", startGame);
+}
+
+if (gameOverMenuBtn) {
+  gameOverMenuBtn.addEventListener("click", () => {
+    if (gameOverModal) gameOverModal.classList.add("hidden");
+    returnToStartScreen();
+  });
+}
+
 if (nextLevelBtn) {
   nextLevelBtn.addEventListener("click", () => {
     if (gameState.unlockedLevels[2]) {
@@ -524,6 +539,7 @@ if (replayBtn) {
 if (completeMenuBtn) {
   completeMenuBtn.addEventListener("click", () => {
     if (levelCompleteModal) levelCompleteModal.classList.add("hidden");
+  if (gameOverModal) gameOverModal.classList.add("hidden");
     returnToStartScreen();
   });
 }
@@ -1019,6 +1035,16 @@ function update(dt) {
         }
         nextLevelBtn.classList.toggle("hidden", gameState.selectedLevel !== 1);
         levelCompleteModal.classList.remove("hidden");
+      }
+    } else if (
+      gameState.borrowPoints === 0 &&
+      !borrowedProperty &&
+      seeds.every((s) => s.placed || (Math.abs(s.vx) < 2 && Math.abs(s.vy) < 2))
+    ) {
+      gameState.levelComplete = true;
+      playUiTone(220, 0.2);
+      if (gameOverModal) {
+        gameOverModal.classList.remove("hidden");
       }
     }
   }
