@@ -587,8 +587,8 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  // Number shortcuts 1-2 for magnets
-  if (event.key === "1" || event.key === "2") {
+  // Number shortcuts 1-4 for magnets
+  if (["1", "2", "3", "4"].includes(event.key)) {
     const idx = Number(event.key) - 1;
     if (magnets[idx]) {
       selectedObject = { type: "magnet", id: magnets[idx].id };
