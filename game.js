@@ -114,6 +114,9 @@ let particles = [];
 let borrowedProperty = null; // { mode, sourceId, sourceName }
 let selectedObject = null; // { type: "magnet" | "seed", id }
 let hoveredObject = null; // { type: "magnet" | "seed", id }
+let draggingMagnet = null;
+let hasDraggedMagnet = false;
+let dragOffset = { x: 0, y: 0 };
 let transferFeedback = "";
 let transferFeedbackTimer = 0;
 
@@ -822,20 +825,59 @@ function findObjectAt(x, y) {
   return null;
 }
 
+canvas.addEventListener("mousedown", (event) => {
+  if (gameState.screen !== "playing" || gameState.paused || gameState.levelComplete) return;
+  const { x, y } = getCanvasCoords(event);
+  const hit = findObjectAt(x, y);
+  if (hit && hit.type === "magnet") {
+    draggingMagnet = hit.item;
+    hasDraggedMagnet = false;
+    dragOffset.x = x - draggingMagnet.x;
+    dragOffset.y = y - draggingMagnet.y;
+  }
+});
+
+canvas.addEventListener("mouseup", () => {
+  draggingMagnet = null;
+});
+
 canvas.addEventListener("mousemove", (event) => {
   if (gameState.screen !== "playing") {
     canvas.style.cursor = "default";
     hoveredObject = null;
+    draggingMagnet = null;
     return;
   }
   const { x, y } = getCanvasCoords(event);
+
+  if (draggingMagnet) {
+    const newX = x - dragOffset.x;
+    const newY = y - dragOffset.y;
+    if (Math.hypot(newX - draggingMagnet.x, newY - draggingMagnet.y) > 3) {
+      hasDraggedMagnet = true;
+    }
+    const minX = GARDEN_SECTIONS.courtyard.x + draggingMagnet.radius;
+    const maxX = GARDEN_SECTIONS.courtyard.x + GARDEN_SECTIONS.courtyard.width - draggingMagnet.radius;
+    const minY = GARDEN_SECTIONS.courtyard.y + draggingMagnet.radius;
+    const maxY = GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height - draggingMagnet.radius;
+
+    draggingMagnet.x = Math.max(minX, Math.min(maxX, newX));
+    draggingMagnet.y = Math.max(minY, Math.min(maxY, newY));
+    canvas.style.cursor = "grabbing";
+    return;
+  }
+
   const hit = findObjectAt(x, y);
   hoveredObject = hit ? { type: hit.type, id: hit.item.id } : null;
   canvas.style.cursor = hit ? "pointer" : "default";
 });
 
 canvas.addEventListener("click", (event) => {
-  if (gameState.screen !== "playing") return;
+  if (gameState.screen !== "playing" || gameState.paused || gameState.levelComplete) return;
+  if (hasDraggedMagnet) {
+    hasDraggedMagnet = false;
+    return;
+  }
 
   const { x: clickX, y: clickY } = getCanvasCoords(event);
   const hit = findObjectAt(clickX, clickY);
