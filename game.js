@@ -165,34 +165,37 @@ function initMagnets() {
 
   borrowedProperty = null;
 
-  magnets = [
-    {
-      id: "m1",
-      name: "North Magnet",
-      x: cx - 70,
-      y: cy - 75,
-      radius: 18,
-      range: 175,
-      strength: 240,
-      mode: "attract", // "attract" | "repel" | null
-      originalMode: "attract",
-      borrowed: false,
-      transferredFrom: null,
-    },
-    {
-      id: "m2",
-      name: "South Magnet",
-      x: cx + 70,
-      y: cy + 75,
-      radius: 18,
-      range: 175,
-      strength: 240,
-      mode: "repel",
-      originalMode: "repel",
-      borrowed: false,
-      transferredFrom: null,
-    },
-  ];
+  // Level 1: Calm, beginner-friendly setup with 2 magnets and no moving obstacles
+  if (gameState.selectedLevel === 1) {
+    magnets = [
+      {
+        id: "m1",
+        name: "North Magnet",
+        x: cx - 70,
+        y: cy - 75,
+        radius: 18,
+        range: 175,
+        strength: 240,
+        mode: "attract",
+        originalMode: "attract",
+        borrowed: false,
+        transferredFrom: null,
+      },
+      {
+        id: "m2",
+        name: "South Magnet",
+        x: cx + 70,
+        y: cy + 75,
+        radius: 18,
+        range: 175,
+        strength: 240,
+        mode: "repel",
+        originalMode: "repel",
+        borrowed: false,
+        transferredFrom: null,
+      },
+    ];
+  }
 }
 
 function allSeedsPlaced() {
