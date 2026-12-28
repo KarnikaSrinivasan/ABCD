@@ -344,14 +344,95 @@ function reverseAllTransfers() {
   playUiTone(440, 0.09);
 }
 
+function handleMagnetAction(magnet) {
+  if (!magnet) return;
+  if (!borrowedProperty) {
+    if (magnet.mode && !magnet.borrowed) {
+      borrowedProperty = {
+        mode: magnet.mode,
+        sourceId: magnet.id,
+        sourceName: magnet.name,
+      };
+      magnet.mode = null;
+      magnet.borrowed = true;
+      playUiTone(620, 0.08);
+    }
+  } else {
+    if (magnet.id === borrowedProperty.sourceId) {
+      returnBorrowedProperty();
+      return;
+    }
+
+    magnet.mode = borrowedProperty.mode;
+    magnet.borrowed = false;
+    magnet.transferredFrom = borrowedProperty.sourceName;
+    borrowedProperty = null;
+    playUiTone(740, 0.1);
+  }
+}
+
 window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    if (!instructionsModal.classList.contains("hidden")) {
+      instructionsModal.classList.add("hidden");
+      playUiTone(440, 0.06);
+      return;
+    }
+    if (gameState.screen === "playing" && borrowedProperty) {
+      returnBorrowedProperty();
+      return;
+    }
+  }
+
   if (gameState.screen !== "playing") return;
+
   if (event.key === "r" || event.key === "R") {
     if (borrowedProperty) {
       returnBorrowedProperty();
     } else {
       reverseAllTransfers();
     }
+    return;
+  }
+
+  // Number shortcuts 1-2 for magnets
+  if (event.key === "1" || event.key === "2") {
+    const idx = Number(event.key) - 1;
+    if (magnets[idx]) {
+      selectedObject = { type: "magnet", id: magnets[idx].id };
+      playUiTone(520, 0.05);
+    }
+    return;
+  }
+
+  // Arrow keys to navigate between magnets
+  if (
+    event.key === "ArrowLeft" ||
+    event.key === "ArrowRight" ||
+    event.key === "ArrowUp" ||
+    event.key === "ArrowDown"
+  ) {
+    event.preventDefault();
+    if (magnets.length === 0) return;
+    const currentIdx =
+      selectedObject && selectedObject.type === "magnet"
+        ? magnets.findIndex((m) => m.id === selectedObject.id)
+        : -1;
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+    const nextIdx =
+      currentIdx === -1
+        ? 0
+        : (currentIdx + step + magnets.length) % magnets.length;
+    selectedObject = { type: "magnet", id: magnets[nextIdx].id };
+    playUiTone(500, 0.04);
+    return;
+  }
+
+  // Enter to confirm borrow / transfer on selected magnet
+  if (event.key === "Enter" && selectedObject && selectedObject.type === "magnet") {
+    const magnet = magnets.find((m) => m.id === selectedObject.id);
+    handleMagnetAction(magnet);
   }
 });
 
@@ -408,32 +489,7 @@ canvas.addEventListener("click", (event) => {
   }
 
   const magnet = hit.item;
-  if (!borrowedProperty) {
-    // Select & borrow property from this magnet if it has one
-    if (magnet.mode && !magnet.borrowed) {
-      borrowedProperty = {
-        mode: magnet.mode,
-        sourceId: magnet.id,
-        sourceName: magnet.name,
-      };
-      magnet.mode = null;
-      magnet.borrowed = true;
-      playUiTone(620, 0.08);
-    }
-  } else {
-    // If clicking the original source magnet, return the borrowed property
-    if (magnet.id === borrowedProperty.sourceId) {
-      returnBorrowedProperty();
-      return;
-    }
-
-    // Transfer selected property to this target magnet
-    magnet.mode = borrowedProperty.mode;
-    magnet.borrowed = false;
-    magnet.transferredFrom = borrowedProperty.sourceName;
-    borrowedProperty = null;
-    playUiTone(740, 0.1);
-  }
+  handleMagnetAction(magnet);
 });
 
 function applyMagnetForces(dt) {
