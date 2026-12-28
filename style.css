@@ -261,3 +261,20 @@ body {
   border: 1px solid rgba(183, 228, 199, 0.28);
   color: #d8f3dc;
 }
+
+.tutorial-banner {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(860px, 92%);
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: rgba(16, 30, 22, 0.88);
+  border: 1px solid rgba(149, 213, 178, 0.35);
+  color: #d8f3dc;
+  font-size: 0.78rem;
+  text-align: center;
+  z-index: 5;
+  pointer-events: none;
+}

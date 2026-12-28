@@ -6,6 +6,7 @@ const instructionsModal = document.getElementById("instructionsModal");
 const gameHud = document.getElementById("gameHud");
 const hudLevelLabel = document.getElementById("hudLevelLabel");
 const hudBorrowPoints = document.getElementById("hudBorrowPoints");
+const tutorialBanner = document.getElementById("tutorialBanner");
 
 const playBtn = document.getElementById("playBtn");
 const instructionsBtn = document.getElementById("instructionsBtn");
@@ -220,6 +221,9 @@ function startGame() {
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
   gameHud.classList.remove("hidden");
+  if (tutorialBanner) {
+    tutorialBanner.classList.toggle("hidden", gameState.selectedLevel !== 1);
+  }
   hudLevelLabel.textContent =
     gameState.selectedLevel === 1
       ? "Level 1: Sunlit Courtyard"
@@ -230,6 +234,7 @@ function returnToStartScreen() {
   playUiTone(420, 0.08);
   gameState.screen = "start";
   gameHud.classList.add("hidden");
+  if (tutorialBanner) tutorialBanner.classList.add("hidden");
   startScreen.classList.remove("hidden");
 }
 
