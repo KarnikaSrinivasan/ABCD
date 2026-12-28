@@ -5,6 +5,7 @@ const startScreen = document.getElementById("startScreen");
 const instructionsModal = document.getElementById("instructionsModal");
 const gameHud = document.getElementById("gameHud");
 const hudLevelLabel = document.getElementById("hudLevelLabel");
+const hudBorrowPoints = document.getElementById("hudBorrowPoints");
 
 const playBtn = document.getElementById("playBtn");
 const instructionsBtn = document.getElementById("instructionsBtn");
@@ -16,6 +17,7 @@ const levelButtons = document.querySelectorAll(".level-btn");
 const GAME_WIDTH = canvas.width;
 const GAME_HEIGHT = canvas.height;
 const MAX_SEED_SPEED = 210;
+const MAX_BORROW_POINTS = 5;
 const PLAY_AREA = {
   x: 72,
   y: 86,
@@ -83,6 +85,7 @@ const gameState = {
   selectedLevel: 1,
   unlockedLevels: { 1: true, 2: false },
   soundEnabled: true,
+  borrowPoints: MAX_BORROW_POINTS,
 };
 
 let seeds = [];
@@ -196,9 +199,17 @@ function allSeedsPlaced() {
   return plots.length > 0 && plots.every((plot) => plot.isMatched);
 }
 
+function updateBorrowPointsUI() {
+  if (hudBorrowPoints) {
+    hudBorrowPoints.textContent = `Borrow Points: ${gameState.borrowPoints} / ${MAX_BORROW_POINTS}`;
+  }
+}
+
 function startGame() {
   if (!gameState.unlockedLevels[gameState.selectedLevel]) return;
   playUiTone(640, 0.1);
+  gameState.borrowPoints = MAX_BORROW_POINTS;
+  updateBorrowPointsUI();
   initSeeds();
   initPlots();
   initMagnets();
@@ -358,6 +369,14 @@ function handleMagnetAction(magnet) {
   if (!magnet) return;
   if (!borrowedProperty) {
     if (magnet.mode && !magnet.borrowed) {
+      if (gameState.borrowPoints <= 0) {
+        transferFeedback = "No Borrow Points left! Restart level to reset.";
+        transferFeedbackTimer = 2.0;
+        playUiTone(200, 0.09);
+        return;
+      }
+      gameState.borrowPoints -= 1;
+      updateBorrowPointsUI();
       borrowedProperty = {
         mode: magnet.mode,
         sourceId: magnet.id,
