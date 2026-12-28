@@ -630,6 +630,8 @@ function drawParticles() {
     ctx.restore();
   });
 }
+
+function checkPlotPlacements(dt) {
   plots.forEach((plot) => {
     if (plot.mismatchTimer > 0) {
       plot.mismatchTimer = Math.max(0, plot.mismatchTimer - dt);
