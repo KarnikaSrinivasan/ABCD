@@ -87,6 +87,7 @@ const gameState = {
 let seeds = [];
 let plots = [];
 let magnets = [];
+let borrowedProperty = null; // { mode, sourceId, sourceName }
 
 let audioCtx = null;
 let lastTime = 0;
@@ -154,6 +155,8 @@ function initMagnets() {
   const cx = GARDEN_SECTIONS.courtyard.x + GARDEN_SECTIONS.courtyard.width / 2;
   const cy = GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height / 2;
 
+  borrowedProperty = null;
+
   magnets = [
     {
       id: "m1",
@@ -163,7 +166,10 @@ function initMagnets() {
       radius: 18,
       range: 175,
       strength: 240,
-      mode: "attract", // "attract" | "repel"
+      mode: "attract", // "attract" | "repel" | null
+      originalMode: "attract",
+      borrowed: false,
+      transferredFrom: null,
     },
     {
       id: "m2",
@@ -174,6 +180,9 @@ function initMagnets() {
       range: 175,
       strength: 240,
       mode: "repel",
+      originalMode: "repel",
+      borrowed: false,
+      transferredFrom: null,
     },
   ];
 }
@@ -312,6 +321,38 @@ function checkPlotPlacements(dt) {
   });
 }
 
+function returnBorrowedProperty() {
+  if (!borrowedProperty) return;
+  const source = magnets.find((m) => m.id === borrowedProperty.sourceId);
+  if (source) {
+    source.mode = borrowedProperty.mode;
+    source.borrowed = false;
+  }
+  borrowedProperty = null;
+  playUiTone(480, 0.08);
+}
+
+function reverseAllTransfers() {
+  magnets.forEach((m) => {
+    m.mode = m.originalMode;
+    m.borrowed = false;
+    m.transferredFrom = null;
+  });
+  borrowedProperty = null;
+  playUiTone(440, 0.09);
+}
+
+window.addEventListener("keydown", (event) => {
+  if (gameState.screen !== "playing") return;
+  if (event.key === "r" || event.key === "R") {
+    if (borrowedProperty) {
+      returnBorrowedProperty();
+    } else {
+      reverseAllTransfers();
+    }
+  }
+});
+
 canvas.addEventListener("click", (event) => {
   if (gameState.screen !== "playing") return;
 
@@ -323,15 +364,41 @@ canvas.addEventListener("click", (event) => {
 
   magnets.forEach((magnet) => {
     const dist = Math.hypot(clickX - magnet.x, clickY - magnet.y);
-    if (dist <= magnet.radius + 8) {
-      magnet.mode = magnet.mode === "attract" ? "repel" : "attract";
-      playUiTone(magnet.mode === "attract" ? 660 : 380, 0.08);
+    if (dist > magnet.radius + 8) return;
+
+    if (!borrowedProperty) {
+      // Borrow property from this magnet if it has one
+      if (magnet.mode && !magnet.borrowed) {
+        borrowedProperty = {
+          mode: magnet.mode,
+          sourceId: magnet.id,
+          sourceName: magnet.name,
+        };
+        magnet.mode = null;
+        magnet.borrowed = true;
+        playUiTone(620, 0.08);
+      }
+    } else {
+      // If clicking the original source magnet, return the borrowed property
+      if (magnet.id === borrowedProperty.sourceId) {
+        returnBorrowedProperty();
+        return;
+      }
+
+      // Transfer borrowed property to this target magnet
+      magnet.mode = borrowedProperty.mode;
+      magnet.borrowed = false;
+      magnet.transferredFrom = borrowedProperty.sourceName;
+      borrowedProperty = null;
+      playUiTone(740, 0.1);
     }
   });
 });
 
 function applyMagnetForces(dt) {
   magnets.forEach((magnet) => {
+    if (!magnet.mode || magnet.borrowed) return;
+
     seeds.forEach((seed) => {
       if (seed.placed) return;
 
@@ -563,14 +630,28 @@ function drawPlayingPlaceholder() {
   if (gameState.screen !== "playing") return;
 
   const placedCount = plots.filter((p) => p.isMatched).length;
+  const cx = GARDEN_SECTIONS.courtyard.x + GARDEN_SECTIONS.courtyard.width / 2;
+
   ctx.save();
-  ctx.fillStyle = "rgba(216, 243, 220, 0.72)";
+  ctx.fillStyle = "rgba(216, 243, 220, 0.85)";
   ctx.font = "600 12px 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
+
+  const borrowStatus = borrowedProperty
+    ? `Holding: ${borrowedProperty.mode.toUpperCase()} (from ${borrowedProperty.sourceName}) — Click a magnet to transfer or press R to return`
+    : "Click a magnet to borrow its property | Press R to reset transfers";
+
+  ctx.fillText(
+    borrowStatus,
+    cx,
+    GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height - 30
+  );
+
+  ctx.fillStyle = "rgba(216, 243, 220, 0.72)";
   ctx.fillText(
     `Placed Seeds: ${placedCount} / ${plots.length}`,
-    GARDEN_SECTIONS.courtyard.x + GARDEN_SECTIONS.courtyard.width / 2,
-    GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height - 14
+    cx,
+    GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height - 12
   );
   ctx.restore();
 }
@@ -629,9 +710,16 @@ function drawMagnets() {
   if (gameState.screen !== "playing") return;
 
   magnets.forEach((magnet) => {
+    const isBorrowed = magnet.borrowed || !magnet.mode;
     const isAttract = magnet.mode === "attract";
-    const mainColor = isAttract ? "#4cc9f0" : "#f77f00";
-    const ringColor = isAttract
+    const mainColor = isBorrowed
+      ? "#6c757d"
+      : isAttract
+      ? "#4cc9f0"
+      : "#f77f00";
+    const ringColor = isBorrowed
+      ? "rgba(108, 117, 125, 0.14)"
+      : isAttract
       ? "rgba(76, 201, 240, 0.2)"
       : "rgba(247, 127, 0, 0.2)";
 
@@ -660,14 +748,15 @@ function drawMagnets() {
     ctx.font = "800 16px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(isAttract ? "+" : "−", magnet.x, magnet.y + 1);
+    ctx.fillText(isBorrowed ? "∅" : isAttract ? "+" : "−", magnet.x, magnet.y + 1);
 
     // Current magnet properties label
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "#f0faf2";
     ctx.font = "700 11px 'Segoe UI', sans-serif";
+    const statusText = isBorrowed ? "BORROWED" : magnet.mode.toUpperCase();
     ctx.fillText(
-      `${magnet.name}: ${magnet.mode.toUpperCase()}`,
+      `${magnet.name}: ${statusText}`,
       magnet.x,
       magnet.y - magnet.radius - 8
     );
@@ -675,7 +764,9 @@ function drawMagnets() {
     ctx.fillStyle = "rgba(216, 243, 220, 0.72)";
     ctx.font = "500 10px 'Segoe UI', sans-serif";
     ctx.fillText(
-      `Range ${magnet.range} | Force ${magnet.strength}`,
+      isBorrowed
+        ? "Property unavailable"
+        : `Range ${magnet.range} | Force ${magnet.strength}`,
       magnet.x,
       magnet.y + magnet.radius + 14
     );
