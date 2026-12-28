@@ -13,6 +13,54 @@
     </header>
     <div class="canvas-frame">
       <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+      <!-- Start Screen Overlay -->
+      <section id="startScreen" class="overlay start-screen" aria-label="Game Start Screen">
+        <div class="start-card">
+          <div class="badge">2D MAGNET PUZZLE GARDEN</div>
+          <h2 class="start-title">BORROW MAGNET GARDENS</h2>
+          <p class="start-subtitle">Pull, borrow, and align magnetic relics across the garden.</p>
+
+          <div class="level-select" role="group" aria-label="Level Selection">
+            <span class="section-label">Select Level</span>
+            <div class="level-buttons">
+              <button type="button" class="level-btn active" data-level="1">
+                <span class="level-num">Level 1</span>
+                <span class="level-name">Sunlit Courtyard</span>
+              </button>
+              <button type="button" class="level-btn locked" data-level="2" disabled aria-disabled="true" title="Complete Level 1 to unlock">
+                <span class="level-num">Level 2 🔒</span>
+                <span class="level-name">Iron Greenhouse</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="menu-actions">
+            <button type="button" id="playBtn" class="btn btn-primary">Play</button>
+            <button type="button" id="instructionsBtn" class="btn btn-secondary">Instructions</button>
+            <button type="button" id="soundBtn" class="btn btn-secondary" aria-pressed="true">Sound: ON</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions Modal -->
+      <section id="instructionsModal" class="overlay modal hidden" aria-label="Instructions" role="dialog" aria-modal="true">
+        <div class="modal-card">
+          <h3>How to Play</h3>
+          <ul class="instructions-list">
+            <li><strong>Move:</strong> Use Arrow Keys or WASD to navigate the garden.</li>
+            <li><strong>Borrow Magnet:</strong> Press <strong>Space</strong> or click to attract/borrow nearby magnetic items.</li>
+            <li><strong>Goal:</strong> Guide magnetic relics to their matching garden pedestals to unlock Level 2.</li>
+          </ul>
+          <button type="button" id="closeInstructionsBtn" class="btn btn-primary">Back</button>
+        </div>
+      </section>
+
+      <!-- Minimal In-Game HUD -->
+      <div id="gameHud" class="hud hidden">
+        <span id="hudLevelLabel" class="hud-pill">Level 1: Sunlit Courtyard</span>
+        <button type="button" id="menuBtn" class="btn btn-small">Menu</button>
+      </div>
     </div>
   </main>
   <script src="game.js"></script>
