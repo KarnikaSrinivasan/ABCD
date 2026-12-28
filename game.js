@@ -84,6 +84,8 @@ const gameState = {
   soundEnabled: true,
 };
 
+let seeds = [];
+
 let audioCtx = null;
 let lastTime = 0;
 
@@ -123,9 +125,24 @@ function updateLevelSelectionUI() {
   });
 }
 
+function initSeeds() {
+  seeds = SEED_SLOTS.map((slot) => ({
+    id: slot.id,
+    name: `${slot.label} Seed`,
+    color: slot.color,
+    x: slot.x,
+    y: slot.y,
+    vx: 0,
+    vy: 0,
+    radius: 15,
+    friction: 0.92,
+  }));
+}
+
 function startGame() {
   if (!gameState.unlockedLevels[gameState.selectedLevel]) return;
   playUiTone(640, 0.1);
+  initSeeds();
   gameState.screen = "playing";
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
@@ -176,8 +193,47 @@ soundBtn.addEventListener("click", () => {
 
 menuBtn.addEventListener("click", returnToStartScreen);
 
+function updateSeeds(dt) {
+  const minX = PLAY_AREA.x + 18;
+  const maxX = PLAY_AREA.x + PLAY_AREA.width - 18;
+  const minY = PLAY_AREA.y + 18;
+  const maxY = PLAY_AREA.y + PLAY_AREA.height - 18;
+
+  seeds.forEach((seed) => {
+    seed.x += seed.vx * dt;
+    seed.y += seed.vy * dt;
+
+    // Simple damping/friction
+    const damping = Math.pow(seed.friction, dt * 60);
+    seed.vx *= damping;
+    seed.vy *= damping;
+
+    if (Math.abs(seed.vx) < 1) seed.vx = 0;
+    if (Math.abs(seed.vy) < 1) seed.vy = 0;
+
+    // Keep seeds inside the playing area with gentle bounce
+    if (seed.x < minX) {
+      seed.x = minX;
+      seed.vx = Math.abs(seed.vx) * 0.5;
+    } else if (seed.x > maxX) {
+      seed.x = maxX;
+      seed.vx = -Math.abs(seed.vx) * 0.5;
+    }
+
+    if (seed.y < minY) {
+      seed.y = minY;
+      seed.vy = Math.abs(seed.vy) * 0.5;
+    } else if (seed.y > maxY) {
+      seed.y = maxY;
+      seed.vy = -Math.abs(seed.vy) * 0.5;
+    }
+  });
+}
+
 function update(dt) {
-  void dt;
+  if (gameState.screen === "playing") {
+    updateSeeds(dt);
+  }
 }
 
 function drawBackground() {
@@ -380,10 +436,61 @@ function drawPlayingPlaceholder() {
   ctx.restore();
 }
 
+function drawSeeds() {
+  if (gameState.screen !== "playing") return;
+
+  seeds.forEach((seed) => {
+    ctx.save();
+
+    // Soft drop shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(seed.x, seed.y + seed.radius - 2, seed.radius * 0.9, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer highlight ring
+    ctx.fillStyle = seed.color;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(seed.x, seed.y, seed.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Unique inner emblem per seed identity
+    ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+    if (seed.id === "sun") {
+      ctx.beginPath();
+      ctx.arc(seed.x, seed.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (seed.id === "berry") {
+      ctx.beginPath();
+      ctx.arc(seed.x - 4, seed.y - 2, 3, 0, Math.PI * 2);
+      ctx.arc(seed.x + 4, seed.y + 2, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Mint twin-leaf mark
+      ctx.beginPath();
+      ctx.ellipse(seed.x - 3, seed.y, 4, 2.5, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(seed.x + 3, seed.y, 4, 2.5, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Clear seed label
+    ctx.fillStyle = "#f0faf2";
+    ctx.font = "700 11px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(seed.name, seed.x, seed.y - seed.radius - 6);
+
+    ctx.restore();
+  });
+}
+
 function render() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawBackground();
   drawGardenLayout();
+  drawSeeds();
   drawPlayingPlaceholder();
 }
 
