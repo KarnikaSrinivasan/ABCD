@@ -15,7 +15,31 @@ const levelButtons = document.querySelectorAll(".level-btn");
 
 const GAME_WIDTH = canvas.width;
 const GAME_HEIGHT = canvas.height;
-const GROUND_Y = Math.floor(GAME_HEIGHT * 0.72);
+const PLAY_AREA = {
+  x: 72,
+  y: 86,
+  width: GAME_WIDTH - 144,
+  height: GAME_HEIGHT - 134,
+};
+
+const DECOR_FLOWERS = [
+  { x: 34, y: 140, color: "#ffd166" },
+  { x: 46, y: 260, color: "#ff8fab" },
+  { x: 30, y: 390, color: "#a8dadc" },
+  { x: GAME_WIDTH - 36, y: 155, color: "#ff8fab" },
+  { x: GAME_WIDTH - 46, y: 295, color: "#ffd166" },
+  { x: GAME_WIDTH - 32, y: 415, color: "#cdb4db" },
+  { x: 180, y: GAME_HEIGHT - 22, color: "#ffd166" },
+  { x: 480, y: GAME_HEIGHT - 20, color: "#ff8fab" },
+  { x: 760, y: GAME_HEIGHT - 22, color: "#a8dadc" },
+];
+
+const DECOR_BUSHES = [
+  { x: 34, y: 92, r: 22 },
+  { x: GAME_WIDTH - 34, y: 92, r: 22 },
+  { x: 36, y: GAME_HEIGHT - 34, r: 24 },
+  { x: GAME_WIDTH - 36, y: GAME_HEIGHT - 34, r: 24 },
+];
 
 const gameState = {
   screen: "start", // "start" | "playing"
@@ -121,38 +145,115 @@ function update(dt) {
 }
 
 function drawBackground() {
-  const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  sky.addColorStop(0, "#1c3329");
-  sky.addColorStop(1, "#2f5741");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, GAME_WIDTH, GROUND_Y);
+  // Outer lush grass base
+  const grassGrad = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+  grassGrad.addColorStop(0, "#2b593f");
+  grassGrad.addColorStop(1, "#1e422e");
+  ctx.fillStyle = grassGrad;
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-  ctx.fillStyle = "#234030";
-  ctx.fillRect(0, GROUND_Y - 18, GAME_WIDTH, 18);
+  // Subtle sunlit top strip (sky/canopy glow)
+  const canopy = ctx.createLinearGradient(0, 0, 0, 74);
+  canopy.addColorStop(0, "#3b7553");
+  canopy.addColorStop(1, "rgba(43, 89, 63, 0)");
+  ctx.fillStyle = canopy;
+  ctx.fillRect(0, 0, GAME_WIDTH, 74);
 
-  ctx.fillStyle = "#3b6e4c";
-  ctx.fillRect(0, GROUND_Y, GAME_WIDTH, 14);
+  // Top garden fence posts (background decoration)
+  ctx.fillStyle = "#5c432d";
+  for (let x = 24; x < GAME_WIDTH; x += 44) {
+    ctx.fillRect(x, 54, 10, 26);
+    ctx.fillStyle = "#73553b";
+    ctx.fillRect(x + 1, 52, 8, 6);
+    ctx.fillStyle = "#5c432d";
+  }
+  ctx.fillStyle = "#6b4f35";
+  ctx.fillRect(16, 63, GAME_WIDTH - 32, 6);
 
-  ctx.fillStyle = "#2b4232";
-  ctx.fillRect(0, GROUND_Y + 14, GAME_WIDTH, GAME_HEIGHT - (GROUND_Y + 14));
+  // Wooden garden border around the playing area
+  const borderPad = 10;
+  ctx.fillStyle = "#5c4028";
+  ctx.beginPath();
+  ctx.roundRect(
+    PLAY_AREA.x - borderPad,
+    PLAY_AREA.y - borderPad,
+    PLAY_AREA.width + borderPad * 2,
+    PLAY_AREA.height + borderPad * 2,
+    14
+  );
+  ctx.fill();
 
-  ctx.strokeStyle = "rgba(216, 243, 220, 0.06)";
+  ctx.strokeStyle = "#845e3c";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Rich soil playing area
+  const soilGrad = ctx.createLinearGradient(
+    0,
+    PLAY_AREA.y,
+    0,
+    PLAY_AREA.y + PLAY_AREA.height
+  );
+  soilGrad.addColorStop(0, "#3e2c20");
+  soilGrad.addColorStop(1, "#2f2118");
+  ctx.fillStyle = soilGrad;
+  ctx.beginPath();
+  ctx.roundRect(PLAY_AREA.x, PLAY_AREA.y, PLAY_AREA.width, PLAY_AREA.height, 8);
+  ctx.fill();
+
+  // Subtle garden soil furrows / grid inside playing area
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(PLAY_AREA.x, PLAY_AREA.y, PLAY_AREA.width, PLAY_AREA.height, 8);
+  ctx.clip();
+
+  ctx.strokeStyle = "rgba(255, 235, 205, 0.05)";
   ctx.lineWidth = 1;
   const tileSize = 48;
-
-  for (let x = tileSize; x < GAME_WIDTH; x += tileSize) {
+  for (let x = PLAY_AREA.x + tileSize; x < PLAY_AREA.x + PLAY_AREA.width; x += tileSize) {
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, GAME_HEIGHT);
+    ctx.moveTo(x, PLAY_AREA.y);
+    ctx.lineTo(x, PLAY_AREA.y + PLAY_AREA.height);
     ctx.stroke();
   }
-
-  for (let y = tileSize; y < GAME_HEIGHT; y += tileSize) {
+  for (let y = PLAY_AREA.y + tileSize; y < PLAY_AREA.y + PLAY_AREA.height; y += tileSize) {
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(GAME_WIDTH, y);
+    ctx.moveTo(PLAY_AREA.x, y);
+    ctx.lineTo(PLAY_AREA.x + PLAY_AREA.width, y);
     ctx.stroke();
   }
+  ctx.restore();
+
+  // Corner bushes
+  DECOR_BUSHES.forEach(({ x, y, r }) => {
+    ctx.fillStyle = "#1b3b28";
+    ctx.beginPath();
+    ctx.arc(x, y + 3, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#3c7a52";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#52996a";
+    ctx.beginPath();
+    ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Perimeter flowers
+  DECOR_FLOWERS.forEach(({ x, y, color }) => {
+    ctx.fillStyle = "#2d6a4f";
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
 }
 
 function drawPlayingPlaceholder() {
