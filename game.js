@@ -85,6 +85,7 @@ const gameState = {
 };
 
 let seeds = [];
+let plots = [];
 
 let audioCtx = null;
 let lastTime = 0;
@@ -136,13 +137,27 @@ function initSeeds() {
     vy: 0,
     radius: 15,
     friction: 0.92,
+    placed: false,
   }));
+}
+
+function initPlots() {
+  plots = DESTINATION_PLOTS.map((plot) => ({
+    ...plot,
+    isMatched: false,
+    mismatchTimer: 0,
+  }));
+}
+
+function allSeedsPlaced() {
+  return plots.length > 0 && plots.every((plot) => plot.isMatched);
 }
 
 function startGame() {
   if (!gameState.unlockedLevels[gameState.selectedLevel]) return;
   playUiTone(640, 0.1);
   initSeeds();
+  initPlots();
   gameState.screen = "playing";
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
@@ -230,9 +245,47 @@ function updateSeeds(dt) {
   });
 }
 
+function checkPlotPlacements(dt) {
+  plots.forEach((plot) => {
+    if (plot.mismatchTimer > 0) {
+      plot.mismatchTimer = Math.max(0, plot.mismatchTimer - dt);
+    }
+
+    if (plot.isMatched) return;
+
+    seeds.forEach((seed) => {
+      if (seed.placed) return;
+
+      const dx = seed.x - plot.x;
+      const dy = seed.y - plot.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist <= 30) {
+        if (seed.id === plot.id) {
+          seed.x = plot.x;
+          seed.y = plot.y;
+          seed.vx = 0;
+          seed.vy = 0;
+          seed.placed = true;
+          plot.isMatched = true;
+          playUiTone(780, 0.12);
+        } else {
+          // Reject non-matching seed with gentle pushback
+          const angle = Math.atan2(dy, dx) || Math.PI;
+          seed.vx = Math.cos(angle) * 110;
+          seed.vy = Math.sin(angle) * 110;
+          plot.mismatchTimer = 0.45;
+          playUiTone(220, 0.08);
+        }
+      }
+    });
+  });
+}
+
 function update(dt) {
   if (gameState.screen === "playing") {
     updateSeeds(dt);
+    checkPlotPlacements(dt);
   }
 }
 
@@ -396,22 +449,37 @@ function drawGardenLayout() {
   });
 
   // Matching destination plots (right section)
-  DESTINATION_PLOTS.forEach((plot) => {
+  const activePlots = plots.length > 0 ? plots : DESTINATION_PLOTS;
+  activePlots.forEach((plot) => {
     ctx.save();
-    ctx.fillStyle = "rgba(24, 42, 30, 0.65)";
-    ctx.strokeStyle = plot.color;
-    ctx.lineWidth = 2.5;
+    const isMismatch = Boolean(plot.mismatchTimer && plot.mismatchTimer > 0);
+    const isMatched = Boolean(plot.isMatched);
+
+    ctx.fillStyle = isMismatch
+      ? "rgba(230, 57, 70, 0.35)"
+      : isMatched
+      ? "rgba(82, 183, 136, 0.28)"
+      : "rgba(24, 42, 30, 0.65)";
+    ctx.strokeStyle = isMismatch ? "#e63946" : plot.color;
+    ctx.lineWidth = isMatched ? 3.5 : 2.5;
     ctx.beginPath();
     ctx.roundRect(plot.x - 28, plot.y - 22, 56, 44, 8);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = plot.color;
-    ctx.globalAlpha = 0.22;
+    ctx.globalAlpha = isMatched ? 0.38 : 0.22;
     ctx.beginPath();
     ctx.roundRect(plot.x - 22, plot.y - 16, 44, 32, 6);
     ctx.fill();
     ctx.globalAlpha = 1;
+
+    if (isMatched) {
+      ctx.fillStyle = "#d8f3dc";
+      ctx.font = "700 13px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("✓", plot.x + 20, plot.y - 10);
+    }
 
     ctx.fillStyle = "rgba(233, 242, 230, 0.82)";
     ctx.font = "600 11px 'Segoe UI', sans-serif";
@@ -424,12 +492,13 @@ function drawGardenLayout() {
 function drawPlayingPlaceholder() {
   if (gameState.screen !== "playing") return;
 
+  const placedCount = plots.filter((p) => p.isMatched).length;
   ctx.save();
-  ctx.fillStyle = "rgba(216, 243, 220, 0.55)";
-  ctx.font = "500 12px 'Segoe UI', sans-serif";
+  ctx.fillStyle = "rgba(216, 243, 220, 0.72)";
+  ctx.font = "600 12px 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    `Level ${gameState.selectedLevel} — Open courtyard ready for seed movement`,
+    `Placed Seeds: ${placedCount} / ${plots.length}`,
     GARDEN_SECTIONS.courtyard.x + GARDEN_SECTIONS.courtyard.width / 2,
     GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height - 14
   );
