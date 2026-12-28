@@ -22,6 +22,42 @@ const PLAY_AREA = {
   height: GAME_HEIGHT - 134,
 };
 
+const GARDEN_SECTIONS = {
+  nursery: {
+    x: PLAY_AREA.x + 16,
+    y: PLAY_AREA.y + 16,
+    width: 150,
+    height: PLAY_AREA.height - 32,
+    label: "Seed Nursery",
+  },
+  courtyard: {
+    x: PLAY_AREA.x + 182,
+    y: PLAY_AREA.y + 16,
+    width: PLAY_AREA.width - 364,
+    height: PLAY_AREA.height - 32,
+    label: "Magnet Courtyard",
+  },
+  plots: {
+    x: PLAY_AREA.x + PLAY_AREA.width - 166,
+    y: PLAY_AREA.y + 16,
+    width: 150,
+    height: PLAY_AREA.height - 32,
+    label: "Destination Plots",
+  },
+};
+
+const SEED_SLOTS = [
+  { id: "sun", label: "Sun", color: "#ffd166", x: GARDEN_SECTIONS.nursery.x + 75, y: PLAY_AREA.y + 88 },
+  { id: "berry", label: "Berry", color: "#ff758f", x: GARDEN_SECTIONS.nursery.x + 75, y: PLAY_AREA.y + 203 },
+  { id: "mint", label: "Mint", color: "#74c69d", x: GARDEN_SECTIONS.nursery.x + 75, y: PLAY_AREA.y + 318 },
+];
+
+const DESTINATION_PLOTS = [
+  { id: "sun", label: "Sun Plot", color: "#ffd166", x: GARDEN_SECTIONS.plots.x + 75, y: PLAY_AREA.y + 88 },
+  { id: "berry", label: "Berry Plot", color: "#ff758f", x: GARDEN_SECTIONS.plots.x + 75, y: PLAY_AREA.y + 203 },
+  { id: "mint", label: "Mint Plot", color: "#74c69d", x: GARDEN_SECTIONS.plots.x + 75, y: PLAY_AREA.y + 318 },
+];
+
 const DECOR_FLOWERS = [
   { x: 34, y: 140, color: "#ffd166" },
   { x: 46, y: 260, color: "#ff8fab" },
@@ -256,28 +292,98 @@ function drawBackground() {
   });
 }
 
+function drawGardenLayout() {
+  // Section dividers & subtle zone panels
+  Object.values(GARDEN_SECTIONS).forEach((sec) => {
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
+    ctx.strokeStyle = "rgba(216, 243, 220, 0.14)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(sec.x, sec.y, sec.width, sec.height, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(216, 243, 220, 0.55)";
+    ctx.font = "600 11px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(sec.label.toUpperCase(), sec.x + sec.width / 2, sec.y + 18);
+    ctx.restore();
+  });
+
+  // Seed starting positions (left section)
+  SEED_SLOTS.forEach((slot) => {
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+    ctx.beginPath();
+    ctx.arc(slot.x, slot.y, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = slot.color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(slot.x, slot.y, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = slot.color;
+    ctx.beginPath();
+    ctx.arc(slot.x, slot.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(233, 242, 230, 0.78)";
+    ctx.font = "600 11px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(slot.label, slot.x, slot.y + 38);
+    ctx.restore();
+  });
+
+  // Matching destination plots (right section)
+  DESTINATION_PLOTS.forEach((plot) => {
+    ctx.save();
+    ctx.fillStyle = "rgba(24, 42, 30, 0.65)";
+    ctx.strokeStyle = plot.color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(plot.x - 28, plot.y - 22, 56, 44, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = plot.color;
+    ctx.globalAlpha = 0.22;
+    ctx.beginPath();
+    ctx.roundRect(plot.x - 22, plot.y - 16, 44, 32, 6);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = "rgba(233, 242, 230, 0.82)";
+    ctx.font = "600 11px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(plot.label, plot.x, plot.y + 36);
+    ctx.restore();
+  });
+}
+
 function drawPlayingPlaceholder() {
   if (gameState.screen !== "playing") return;
 
   ctx.save();
-  ctx.fillStyle = "rgba(216, 243, 220, 0.85)";
-  ctx.font = "700 20px 'Segoe UI', sans-serif";
+  ctx.fillStyle = "rgba(216, 243, 220, 0.55)";
+  ctx.font = "500 12px 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    `Level ${gameState.selectedLevel} — Garden Arena`,
-    GAME_WIDTH / 2,
-    GAME_HEIGHT / 2 - 12
+    `Level ${gameState.selectedLevel} — Open courtyard ready for seed movement`,
+    GARDEN_SECTIONS.courtyard.x + GARDEN_SECTIONS.courtyard.width / 2,
+    GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height - 14
   );
-
-  ctx.fillStyle = "rgba(216, 243, 220, 0.55)";
-  ctx.font = "500 13px 'Segoe UI', sans-serif";
-  ctx.fillText("Ready for gameplay entities in the next phase", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 14);
   ctx.restore();
 }
 
 function render() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawBackground();
+  drawGardenLayout();
   drawPlayingPlaceholder();
 }
 
