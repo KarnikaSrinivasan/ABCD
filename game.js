@@ -16,6 +16,7 @@ const menuBtn = document.getElementById("menuBtn");
 const levelCompleteModal = document.getElementById("levelCompleteModal");
 const completeTitle = document.getElementById("completeTitle");
 const completeMessage = document.getElementById("completeMessage");
+const completeScore = document.getElementById("completeScore");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 const replayBtn = document.getElementById("replayBtn");
 const completeMenuBtn = document.getElementById("completeMenuBtn");
@@ -683,11 +684,15 @@ function update(dt) {
       }
       playUiTone(880, 0.18);
       if (levelCompleteModal) {
+        const score = 300 + gameState.borrowPoints * 50;
         completeTitle.textContent = `Level ${gameState.selectedLevel} Complete!`;
         completeMessage.textContent =
           gameState.selectedLevel === 1
             ? "All seeds reached their matching garden plots. Level 2 is now unlocked!"
             : "You mastered the Iron Greenhouse!";
+        if (completeScore) {
+          completeScore.textContent = `Score: ${score}`;
+        }
         nextLevelBtn.classList.toggle("hidden", gameState.selectedLevel !== 1);
         levelCompleteModal.classList.remove("hidden");
       }
