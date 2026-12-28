@@ -91,6 +91,8 @@ let magnets = [];
 let borrowedProperty = null; // { mode, sourceId, sourceName }
 let selectedObject = null; // { type: "magnet" | "seed", id }
 let hoveredObject = null; // { type: "magnet" | "seed", id }
+let transferFeedback = "";
+let transferFeedbackTimer = 0;
 
 let audioCtx = null;
 let lastTime = 0;
@@ -371,9 +373,19 @@ function handleMagnetAction(magnet) {
       return;
     }
 
+    // Prevent invalid transfer if target magnet already owns an active property
+    if (magnet.mode && !magnet.borrowed) {
+      transferFeedback = `Invalid transfer: ${magnet.name} already has ${magnet.mode.toUpperCase()}`;
+      transferFeedbackTimer = 2.0;
+      playUiTone(200, 0.09);
+      return;
+    }
+
     magnet.mode = borrowedProperty.mode;
     magnet.borrowed = false;
     magnet.transferredFrom = borrowedProperty.sourceName;
+    transferFeedback = `Transferred ${borrowedProperty.mode.toUpperCase()} to ${magnet.name}`;
+    transferFeedbackTimer = 1.8;
     borrowedProperty = null;
     playUiTone(740, 0.1);
   }
@@ -595,6 +607,11 @@ function resolveSeedCollisions() {
 }
 
 function update(dt) {
+  if (transferFeedbackTimer > 0) {
+    transferFeedbackTimer = Math.max(0, transferFeedbackTimer - dt);
+    if (transferFeedbackTimer === 0) transferFeedback = "";
+  }
+
   if (gameState.screen === "playing") {
     applyMagnetForces(dt);
     updateSeeds(dt);
@@ -814,7 +831,9 @@ function drawPlayingPlaceholder() {
   ctx.font = "600 12px 'Segoe UI', sans-serif";
   ctx.textAlign = "center";
 
-  const borrowStatus = borrowedProperty
+  const borrowStatus = transferFeedback
+    ? transferFeedback
+    : borrowedProperty
     ? `Holding: ${borrowedProperty.mode.toUpperCase()} (from ${borrowedProperty.sourceName}) — Click a magnet to transfer or press R to return`
     : "Click a magnet to borrow its property | Press R to reset transfers";
 
@@ -940,13 +959,12 @@ function drawMagnets() {
 
     ctx.fillStyle = "rgba(216, 243, 220, 0.72)";
     ctx.font = "500 10px 'Segoe UI', sans-serif";
-    ctx.fillText(
-      isBorrowed
-        ? "Property unavailable"
-        : `Range ${magnet.range} | Force ${magnet.strength}`,
-      magnet.x,
-      magnet.y + magnet.radius + 14
-    );
+    const ownerInfo = isBorrowed
+      ? "Owner: None (Borrowed)"
+      : magnet.transferredFrom
+      ? `Owner: ${magnet.name} (from ${magnet.transferredFrom})`
+      : `Owner: ${magnet.name}`;
+    ctx.fillText(ownerInfo, magnet.x, magnet.y + magnet.radius + 14);
 
     ctx.restore();
   });
