@@ -501,32 +501,41 @@ canvas.addEventListener("click", (event) => {
 });
 
 function applyMagnetForces(dt) {
-  magnets.forEach((magnet) => {
-    if (!magnet.mode || magnet.borrowed) return;
+  seeds.forEach((seed) => {
+    if (seed.placed) return;
 
-    seeds.forEach((seed) => {
-      if (seed.placed) return;
+    let fx = 0;
+    let fy = 0;
+
+    magnets.forEach((magnet) => {
+      if (!magnet.mode || magnet.borrowed) return;
 
       const dx = magnet.x - seed.x;
       const dy = magnet.y - seed.y;
       const dist = Math.hypot(dx, dy);
       const minAttractDist = magnet.radius + seed.radius + 4;
 
-      if (dist > 4 && dist <= magnet.range) {
-        if (magnet.mode === "attract" && dist <= minAttractDist) {
-          // Ease velocity near the magnet center to prevent jittering
-          seed.vx *= 0.85;
-          seed.vy *= 0.85;
-          return;
-        }
-        const falloff = 1 - dist / magnet.range;
-        const dir = magnet.mode === "attract" ? 1 : -1;
-        const accel = magnet.strength * (0.45 + 0.55 * falloff) * dir;
+      if (dist > magnet.range) return;
 
-        seed.vx += (dx / dist) * accel * dt;
-        seed.vy += (dy / dist) * accel * dt;
+      if (magnet.mode === "attract" && dist <= minAttractDist) {
+        seed.vx *= 0.85;
+        seed.vy *= 0.85;
+        return;
       }
+
+      // Fallback direction if seed is exactly at magnet center
+      const nx = dist > 0.001 ? dx / dist : 1;
+      const ny = dist > 0.001 ? dy / dist : 0;
+      const falloff = 1 - dist / magnet.range;
+      const dir = magnet.mode === "attract" ? 1 : -1;
+      const accel = magnet.strength * (0.45 + 0.55 * falloff) * dir;
+
+      fx += nx * accel;
+      fy += ny * accel;
     });
+
+    seed.vx += fx * dt;
+    seed.vy += fy * dt;
   });
 }
 
