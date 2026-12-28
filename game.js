@@ -100,6 +100,7 @@ const gameState = {
 let seeds = [];
 let plots = [];
 let magnets = [];
+let blockers = [];
 let borrowedProperty = null; // { mode, sourceId, sourceName }
 let selectedObject = null; // { type: "magnet" | "seed", id }
 let hoveredObject = null; // { type: "magnet" | "seed", id }
@@ -284,6 +285,38 @@ function updateBorrowPointsUI() {
   }
 }
 
+function initBlockers() {
+  if (gameState.selectedLevel !== 2) {
+    blockers = [];
+    return;
+  }
+
+  const cy = GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height / 2;
+  const minY = GARDEN_SECTIONS.courtyard.y + 24;
+  const maxY = GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height - 88;
+
+  blockers = [
+    {
+      x: GARDEN_SECTIONS.courtyard.x + 125,
+      y: cy - 32,
+      width: 18,
+      height: 64,
+      vy: 75,
+      minY,
+      maxY,
+    },
+    {
+      x: GARDEN_SECTIONS.courtyard.x + GARDEN_SECTIONS.courtyard.width - 143,
+      y: cy - 32,
+      width: 18,
+      height: 64,
+      vy: -75,
+      minY,
+      maxY,
+    },
+  ];
+}
+
 function startGame() {
   if (!gameState.unlockedLevels[gameState.selectedLevel]) return;
   playUiTone(640, 0.1);
@@ -293,6 +326,7 @@ function startGame() {
   initSeeds();
   initPlots();
   initMagnets();
+  initBlockers();
   gameState.screen = "playing";
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
@@ -731,6 +765,53 @@ function resolveSeedCollisions() {
   }
 }
 
+function updateBlockers(dt) {
+  blockers.forEach((b) => {
+    b.y += b.vy * dt;
+    if (b.y <= b.minY) {
+      b.y = b.minY;
+      b.vy = Math.abs(b.vy);
+    } else if (b.y >= b.maxY) {
+      b.y = b.maxY;
+      b.vy = -Math.abs(b.vy);
+    }
+  });
+}
+
+function resolveBlockerCollisions() {
+  if (blockers.length === 0) return;
+
+  seeds.forEach((seed) => {
+    if (seed.placed) return;
+
+    blockers.forEach((b) => {
+      const closestX = Math.max(b.x, Math.min(seed.x, b.x + b.width));
+      const closestY = Math.max(b.y, Math.min(seed.y, b.y + b.height));
+      const dx = seed.x - closestX;
+      const dy = seed.y - closestY;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < seed.radius) {
+        if (dist > 0.001) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          seed.x = closestX + nx * seed.radius;
+          seed.y = closestY + ny * seed.radius;
+
+          const dot = seed.vx * nx + seed.vy * ny;
+          if (dot < 0) {
+            seed.vx -= 1.6 * dot * nx;
+            seed.vy -= 1.6 * dot * ny;
+          }
+        } else {
+          seed.x = b.x - seed.radius;
+          seed.vx = -Math.abs(seed.vx || 60);
+        }
+      }
+    });
+  });
+}
+
 function update(dt) {
   if (transferFeedbackTimer > 0) {
     transferFeedbackTimer = Math.max(0, transferFeedbackTimer - dt);
@@ -738,9 +819,11 @@ function update(dt) {
   }
 
   if (gameState.screen === "playing" && !gameState.levelComplete) {
+    updateBlockers(dt);
     applyMagnetForces(dt);
     updateSeeds(dt);
     resolveSeedCollisions();
+    resolveBlockerCollisions();
     checkPlotPlacements(dt);
 
     if (allSeedsPlaced()) {
@@ -1148,10 +1231,31 @@ function drawSelectionIndicators() {
   }
 }
 
+function drawBlockers() {
+  if (gameState.screen !== "playing" || blockers.length === 0) return;
+
+  blockers.forEach((b) => {
+    ctx.save();
+    ctx.fillStyle = "#5c4028";
+    ctx.strokeStyle = "#a47148";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.width, b.height, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle stone/wood grain stripe
+    ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+    ctx.fillRect(b.x + 4, b.y + 8, 3, b.height - 16);
+    ctx.restore();
+  });
+}
+
 function render() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawBackground();
   drawGardenLayout();
+  drawBlockers();
   drawMagnets();
   drawSeeds();
   drawSelectionIndicators();
