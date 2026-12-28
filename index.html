@@ -56,6 +56,20 @@
         </div>
       </section>
 
+      <!-- Level Complete Modal -->
+      <section id="levelCompleteModal" class="overlay modal hidden" aria-label="Level Complete" role="dialog" aria-modal="true">
+        <div class="modal-card">
+          <div class="badge">GARDEN COMPLETE</div>
+          <h3 id="completeTitle">Level 1 Complete!</h3>
+          <p id="completeMessage" class="start-subtitle">All seeds reached their matching garden plots. Level 2 is now unlocked!</p>
+          <div class="menu-actions">
+            <button type="button" id="nextLevelBtn" class="btn btn-primary">Next Level</button>
+            <button type="button" id="replayBtn" class="btn btn-secondary">Replay</button>
+            <button type="button" id="completeMenuBtn" class="btn btn-secondary">Menu</button>
+          </div>
+        </div>
+      </section>
+
       <!-- Minimal In-Game HUD -->
       <div id="gameHud" class="hud hidden">
         <span id="hudLevelLabel" class="hud-pill">Level 1: Sunlit Courtyard</span>

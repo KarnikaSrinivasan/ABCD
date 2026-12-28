@@ -13,6 +13,12 @@ const instructionsBtn = document.getElementById("instructionsBtn");
 const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
 const soundBtn = document.getElementById("soundBtn");
 const menuBtn = document.getElementById("menuBtn");
+const levelCompleteModal = document.getElementById("levelCompleteModal");
+const completeTitle = document.getElementById("completeTitle");
+const completeMessage = document.getElementById("completeMessage");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
+const replayBtn = document.getElementById("replayBtn");
+const completeMenuBtn = document.getElementById("completeMenuBtn");
 const levelButtons = document.querySelectorAll(".level-btn");
 
 const GAME_WIDTH = canvas.width;
@@ -87,6 +93,7 @@ const gameState = {
   unlockedLevels: { 1: true, 2: false },
   soundEnabled: true,
   borrowPoints: MAX_BORROW_POINTS,
+  levelComplete: false,
 };
 
 let seeds = [];
@@ -212,6 +219,7 @@ function updateBorrowPointsUI() {
 function startGame() {
   if (!gameState.unlockedLevels[gameState.selectedLevel]) return;
   playUiTone(640, 0.1);
+  gameState.levelComplete = false;
   gameState.borrowPoints = MAX_BORROW_POINTS;
   updateBorrowPointsUI();
   initSeeds();
@@ -220,6 +228,7 @@ function startGame() {
   gameState.screen = "playing";
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
+  if (levelCompleteModal) levelCompleteModal.classList.add("hidden");
   gameHud.classList.remove("hidden");
   if (tutorialBanner) {
     tutorialBanner.classList.toggle("hidden", gameState.selectedLevel !== 1);
@@ -270,6 +279,27 @@ soundBtn.addEventListener("click", () => {
 });
 
 menuBtn.addEventListener("click", returnToStartScreen);
+
+if (nextLevelBtn) {
+  nextLevelBtn.addEventListener("click", () => {
+    if (gameState.unlockedLevels[2]) {
+      gameState.selectedLevel = 2;
+      updateLevelSelectionUI();
+      startGame();
+    }
+  });
+}
+
+if (replayBtn) {
+  replayBtn.addEventListener("click", startGame);
+}
+
+if (completeMenuBtn) {
+  completeMenuBtn.addEventListener("click", () => {
+    if (levelCompleteModal) levelCompleteModal.classList.add("hidden");
+    returnToStartScreen();
+  });
+}
 
 function updateSeeds(dt) {
   const minX = PLAY_AREA.x + 18;
@@ -639,11 +669,29 @@ function update(dt) {
     if (transferFeedbackTimer === 0) transferFeedback = "";
   }
 
-  if (gameState.screen === "playing") {
+  if (gameState.screen === "playing" && !gameState.levelComplete) {
     applyMagnetForces(dt);
     updateSeeds(dt);
     resolveSeedCollisions();
     checkPlotPlacements(dt);
+
+    if (allSeedsPlaced()) {
+      gameState.levelComplete = true;
+      if (gameState.selectedLevel === 1) {
+        gameState.unlockedLevels[2] = true;
+        updateLevelSelectionUI();
+      }
+      playUiTone(880, 0.18);
+      if (levelCompleteModal) {
+        completeTitle.textContent = `Level ${gameState.selectedLevel} Complete!`;
+        completeMessage.textContent =
+          gameState.selectedLevel === 1
+            ? "All seeds reached their matching garden plots. Level 2 is now unlocked!"
+            : "You mastered the Iron Greenhouse!";
+        nextLevelBtn.classList.toggle("hidden", gameState.selectedLevel !== 1);
+        levelCompleteModal.classList.remove("hidden");
+      }
+    }
   }
 }
 
