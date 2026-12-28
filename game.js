@@ -86,6 +86,7 @@ const gameState = {
 
 let seeds = [];
 let plots = [];
+let magnets = [];
 
 let audioCtx = null;
 let lastTime = 0;
@@ -149,6 +150,34 @@ function initPlots() {
   }));
 }
 
+function initMagnets() {
+  const cx = GARDEN_SECTIONS.courtyard.x + GARDEN_SECTIONS.courtyard.width / 2;
+  const cy = GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height / 2;
+
+  magnets = [
+    {
+      id: "m1",
+      name: "North Magnet",
+      x: cx - 70,
+      y: cy - 75,
+      radius: 18,
+      range: 175,
+      strength: 240,
+      mode: "attract", // "attract" | "repel"
+    },
+    {
+      id: "m2",
+      name: "South Magnet",
+      x: cx + 70,
+      y: cy + 75,
+      radius: 18,
+      range: 175,
+      strength: 240,
+      mode: "repel",
+    },
+  ];
+}
+
 function allSeedsPlaced() {
   return plots.length > 0 && plots.every((plot) => plot.isMatched);
 }
@@ -158,6 +187,7 @@ function startGame() {
   playUiTone(640, 0.1);
   initSeeds();
   initPlots();
+  initMagnets();
   gameState.screen = "playing";
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
@@ -282,8 +312,48 @@ function checkPlotPlacements(dt) {
   });
 }
 
+canvas.addEventListener("click", (event) => {
+  if (gameState.screen !== "playing") return;
+
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = GAME_WIDTH / rect.width;
+  const scaleY = GAME_HEIGHT / rect.height;
+  const clickX = (event.clientX - rect.left) * scaleX;
+  const clickY = (event.clientY - rect.top) * scaleY;
+
+  magnets.forEach((magnet) => {
+    const dist = Math.hypot(clickX - magnet.x, clickY - magnet.y);
+    if (dist <= magnet.radius + 8) {
+      magnet.mode = magnet.mode === "attract" ? "repel" : "attract";
+      playUiTone(magnet.mode === "attract" ? 660 : 380, 0.08);
+    }
+  });
+});
+
+function applyMagnetForces(dt) {
+  magnets.forEach((magnet) => {
+    seeds.forEach((seed) => {
+      if (seed.placed) return;
+
+      const dx = magnet.x - seed.x;
+      const dy = magnet.y - seed.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 4 && dist <= magnet.range) {
+        const falloff = 1 - dist / magnet.range;
+        const dir = magnet.mode === "attract" ? 1 : -1;
+        const accel = magnet.strength * (0.45 + 0.55 * falloff) * dir;
+
+        seed.vx += (dx / dist) * accel * dt;
+        seed.vy += (dy / dist) * accel * dt;
+      }
+    });
+  });
+}
+
 function update(dt) {
   if (gameState.screen === "playing") {
+    applyMagnetForces(dt);
     updateSeeds(dt);
     checkPlotPlacements(dt);
   }
@@ -555,10 +625,70 @@ function drawSeeds() {
   });
 }
 
+function drawMagnets() {
+  if (gameState.screen !== "playing") return;
+
+  magnets.forEach((magnet) => {
+    const isAttract = magnet.mode === "attract";
+    const mainColor = isAttract ? "#4cc9f0" : "#f77f00";
+    const ringColor = isAttract
+      ? "rgba(76, 201, 240, 0.2)"
+      : "rgba(247, 127, 0, 0.2)";
+
+    ctx.save();
+
+    // Magnetic field range ring
+    ctx.strokeStyle = ringColor;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(magnet.x, magnet.y, magnet.range, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Magnet body
+    ctx.fillStyle = mainColor;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(magnet.x, magnet.y, magnet.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Polarity symbol
+    ctx.fillStyle = "#0b1912";
+    ctx.font = "800 16px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(isAttract ? "+" : "−", magnet.x, magnet.y + 1);
+
+    // Current magnet properties label
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#f0faf2";
+    ctx.font = "700 11px 'Segoe UI', sans-serif";
+    ctx.fillText(
+      `${magnet.name}: ${magnet.mode.toUpperCase()}`,
+      magnet.x,
+      magnet.y - magnet.radius - 8
+    );
+
+    ctx.fillStyle = "rgba(216, 243, 220, 0.72)";
+    ctx.font = "500 10px 'Segoe UI', sans-serif";
+    ctx.fillText(
+      `Range ${magnet.range} | Force ${magnet.strength}`,
+      magnet.x,
+      magnet.y + magnet.radius + 14
+    );
+
+    ctx.restore();
+  });
+}
+
 function render() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawBackground();
   drawGardenLayout();
+  drawMagnets();
   drawSeeds();
   drawPlayingPlaceholder();
 }
