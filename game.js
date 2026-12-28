@@ -856,10 +856,10 @@ canvas.addEventListener("mousemove", (event) => {
     if (Math.hypot(newX - draggingMagnet.x, newY - draggingMagnet.y) > 3) {
       hasDraggedMagnet = true;
     }
-    const minX = GARDEN_SECTIONS.courtyard.x + draggingMagnet.radius;
-    const maxX = GARDEN_SECTIONS.courtyard.x + GARDEN_SECTIONS.courtyard.width - draggingMagnet.radius;
-    const minY = GARDEN_SECTIONS.courtyard.y + draggingMagnet.radius;
-    const maxY = GARDEN_SECTIONS.courtyard.y + GARDEN_SECTIONS.courtyard.height - draggingMagnet.radius;
+    const minX = PLAY_AREA.x + draggingMagnet.radius + 4;
+    const maxX = PLAY_AREA.x + PLAY_AREA.width - draggingMagnet.radius - 4;
+    const minY = PLAY_AREA.y + draggingMagnet.radius + 4;
+    const maxY = PLAY_AREA.y + PLAY_AREA.height - draggingMagnet.radius - 4;
 
     draggingMagnet.x = Math.max(minX, Math.min(maxX, newX));
     draggingMagnet.y = Math.max(minY, Math.min(maxY, newY));
