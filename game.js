@@ -539,10 +539,66 @@ function applyMagnetForces(dt) {
   });
 }
 
+function resolveSeedCollisions() {
+  // Seed-to-seed collisions
+  for (let i = 0; i < seeds.length; i++) {
+    const a = seeds[i];
+    if (a.placed) continue;
+
+    for (let j = i + 1; j < seeds.length; j++) {
+      const b = seeds[j];
+      if (b.placed) continue;
+
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.radius + b.radius;
+
+      if (dist > 0.001 && dist < minDist) {
+        const overlap = (minDist - dist) * 0.5;
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+
+        // Gentle velocity exchange along collision normal
+        const relVx = a.vx - b.vx;
+        const relVy = a.vy - b.vy;
+        const impact = relVx * nx + relVy * ny;
+        if (impact > 0) {
+          a.vx -= nx * impact * 0.6;
+          a.vy -= ny * impact * 0.6;
+          b.vx += nx * impact * 0.6;
+          b.vy += ny * impact * 0.6;
+        }
+      }
+    }
+
+    // Seed-to-magnet core collision
+    for (const magnet of magnets) {
+      const dx = a.x - magnet.x;
+      const dy = a.y - magnet.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.radius + magnet.radius;
+
+      if (dist > 0.001 && dist < minDist) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        a.x = magnet.x + nx * minDist;
+        a.y = magnet.y + ny * minDist;
+      }
+    }
+  }
+}
+
 function update(dt) {
   if (gameState.screen === "playing") {
     applyMagnetForces(dt);
     updateSeeds(dt);
+    resolveSeedCollisions();
     checkPlotPlacements(dt);
   }
 }
