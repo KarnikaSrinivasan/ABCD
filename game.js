@@ -15,6 +15,7 @@ const levelButtons = document.querySelectorAll(".level-btn");
 
 const GAME_WIDTH = canvas.width;
 const GAME_HEIGHT = canvas.height;
+const MAX_SEED_SPEED = 210;
 const PLAY_AREA = {
   x: 72,
   y: 86,
@@ -256,6 +257,13 @@ function updateSeeds(dt) {
   const maxY = PLAY_AREA.y + PLAY_AREA.height - 18;
 
   seeds.forEach((seed) => {
+    // Clamp velocity to prevent uncontrollable movement
+    const speed = Math.hypot(seed.vx, seed.vy);
+    if (speed > MAX_SEED_SPEED) {
+      seed.vx = (seed.vx / speed) * MAX_SEED_SPEED;
+      seed.vy = (seed.vy / speed) * MAX_SEED_SPEED;
+    }
+
     seed.x += seed.vx * dt;
     seed.y += seed.vy * dt;
 
@@ -502,8 +510,15 @@ function applyMagnetForces(dt) {
       const dx = magnet.x - seed.x;
       const dy = magnet.y - seed.y;
       const dist = Math.hypot(dx, dy);
+      const minAttractDist = magnet.radius + seed.radius + 4;
 
       if (dist > 4 && dist <= magnet.range) {
+        if (magnet.mode === "attract" && dist <= minAttractDist) {
+          // Ease velocity near the magnet center to prevent jittering
+          seed.vx *= 0.85;
+          seed.vy *= 0.85;
+          return;
+        }
         const falloff = 1 - dist / magnet.range;
         const dir = magnet.mode === "attract" ? 1 : -1;
         const accel = magnet.strength * (0.45 + 0.55 * falloff) * dir;
