@@ -985,9 +985,8 @@ function update(dt) {
     if (transferFeedbackTimer === 0) transferFeedback = "";
   }
 
-  updateParticles(dt);
-
   if (gameState.screen === "playing" && !gameState.levelComplete && !gameState.paused) {
+    updateParticles(dt);
     updateBlockers(dt);
     applyMagnetForces(dt);
     updateSeeds(dt);
